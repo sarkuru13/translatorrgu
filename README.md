@@ -1,5 +1,23 @@
 # English → Galo
 
+## First run from the private GitHub repository
+
+Install Python 3.12 and Ollama on Windows. Open PowerShell in the cloned folder. The private repository already tracks three dictionary CSVs. Only use them if authorized. Keep the repository private and do not redistribute the extracted material.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-app.txt
+.\.venv\Scripts\python.exe -m src.corpus
+.\.venv\Scripts\python.exe prepare_data.py --phrases
+ollama pull nomic-embed-text
+ollama pull gemma3:1b
+& ".\Start Translator.cmd"
+```
+
+The phrasebook step uses Omniglot for educational purposes. Run it once on a fresh clone. See the [user manual](Handover/Galo-User-Manual.pdf) and [developer manual](Handover/Galo-Developer-Manual.pdf) for details.
+
+## Everyday use
+
 Open Start Translator.cmd. Enter English and click Translate to Galo. The optional upload accepts text PDFs or UTF-8 files. Each output line corresponds to one English segment. Bracketed numbers mark unresolved segments. See the matching words and related sentences underneath. Speaker-confirmed corrections become available on the next translation.
 
 The main app checks reviewed pairs, common phrases, extracted example sentences and dictionary entries before generation. Other sentences use local Nomic vector search and lexical matches. Short grammar patterns produce tentative drafts. For remaining sentences with vocabulary coverage, local Gemma 3 1B receives retrieved examples and vocabulary. The app rejects unsupported outputs, so some text stays unresolved. It never sends input to a cloud service. The dictionary, templates and model cannot ensure grammatical correctness.
@@ -32,14 +50,14 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-The extracted dictionary CSVs are kept out of Git because the source book reserves reproduction rights. Put your authorized copy of the PDF on the computer and generate the local CSV files:
+Only if the dictionary CSVs are missing, use your authorized copy of the PDF to rebuild the files in a fresh folder. The source book reserves reproduction rights.
 
 ```powershell
 python scripts/extract_dictionary_pdf.py "C:\path\to\dli.language.0936.pdf" --output data/staging/galo_english_entries.csv --index-output data/staging/english_galo_index.csv
 streamlit run app.py
 ```
 
-The extractor creates `galo_english_entries.csv`, `english_galo_index.csv`, and `dictionary_candidates.csv` in `data/staging/`. The app reads the first and third files. The generated staging directory is ignored by Git because it contains extracted source content.
+The extractor creates `galo_english_entries.csv`, `english_galo_index.csv`, and `dictionary_candidates.csv` in `data/staging/`. The ignore rules exclude new staging files. The three dictionary CSVs from the previous upload remain tracked.
 
 
 ## Data and source
