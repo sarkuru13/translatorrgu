@@ -12,14 +12,23 @@ LANGUAGES = {"galo", "english"}
 SIMILARITY_THRESHOLD = 0.78
 
 
-def _result(text: str, method: str, confidence: float | None, unknown: list[str], message: str) -> dict[str, Any]:
-    return {"translated_text": text, "method": method, "confidence": confidence,
-            "unknown_words": unknown, "message": message, "sources": []}
+def _result(
+    text: str, method: str, confidence: float | None, unknown: list[str], message: str
+) -> dict[str, Any]:
+    return {
+        "translated_text": text,
+        "method": method,
+        "confidence": confidence,
+        "unknown_words": unknown,
+        "message": message,
+        "sources": [],
+    }
 
 
 def _phrase_key(text: str) -> str:
     """Normalize phrase spacing while retaining Galo hyphenated forms."""
     import re
+
     value = normalize_word(text).replace("(", " ").replace(")", " ")
     value = " ".join(value.split())
     return re.sub(r"\s*([-'])\s*", r"\1", value)
@@ -28,9 +37,12 @@ def _phrase_key(text: str) -> str:
 class Translator:
     """Translation engine whose data can be replaced without code changes."""
 
-    def __init__(self, word_rows: list[dict[str, Any]] | None = None,
-                 sentence_rows: list[dict[str, str]] | None = None,
-                 similarity_threshold: float = SIMILARITY_THRESHOLD) -> None:
+    def __init__(
+        self,
+        word_rows: list[dict[str, Any]] | None = None,
+        sentence_rows: list[dict[str, str]] | None = None,
+        similarity_threshold: float = SIMILARITY_THRESHOLD,
+    ) -> None:
         self.word_rows = load_word_dictionary() if word_rows is None else word_rows
         self.sentence_rows = [] if sentence_rows is None else sentence_rows
         self.similarity_threshold = similarity_threshold
@@ -50,11 +62,15 @@ class Translator:
             return None
         return ("galo", "english") if source == "galo" else ("english", "galo")
 
-    def translate_word(self, text: str, source_language: str, target_language: str) -> dict[str, Any]:
+    def translate_word(
+        self, text: str, source_language: str, target_language: str
+    ) -> dict[str, Any]:
         """Translate from the dictionary, then try repeated sentence-pair evidence."""
         columns = self._columns(source_language, target_language)
         if columns is None:
-            return _result(text, "Unsupported direction", None, [], "Choose Galo → English or English → Galo.")
+            return _result(
+                text, "Unsupported direction", None, [], "Choose Galo → English or English → Galo."
+            )
         if not text.strip():
             return _result(text, "No input", None, [], "Enter a word to translate.")
         source_col, target_col = columns
@@ -62,16 +78,31 @@ class Translator:
         matching_rows = self.index[source_col].get(_phrase_key(key), [])
         if matching_rows:
             unique = list(dict.fromkeys(str(row[target_col]) for row in matching_rows))
-            result = _result("; ".join(unique), "Dictionary candidate match", None, [],
-                             "Candidate dictionary match from the source index; confirm the sense and spelling with a Galo speaker.")
+            result = _result(
+                "; ".join(unique),
+                "Dictionary candidate match",
+                None,
+                [],
+                "Candidate dictionary match from the source index; confirm the sense and spelling with a Galo speaker.",
+            )
             result["sources"] = self._sources(matching_rows)
             return result
         inferred, score = self._infer_word(key, source_col, target_col)
         if inferred is not None:
-            return _result(inferred, "Sentence-derived word suggestion", score, [],
-                           "Suggested from repeated sentence-pair patterns; verify with a fluent speaker.")
-        return _result(text, "Unknown word fallback", 0.0, [text],
-                       "No dictionary entry found; the original word was preserved.")
+            return _result(
+                inferred,
+                "Sentence-derived word suggestion",
+                score,
+                [],
+                "Suggested from repeated sentence-pair patterns; verify with a fluent speaker.",
+            )
+        return _result(
+            text,
+            "Unknown word fallback",
+            0.0,
+            [text],
+            "No dictionary entry found; the original word was preserved.",
+        )
 
     @staticmethod
     def _sources(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -88,7 +119,9 @@ class Translator:
             sources.append({"PDF page": page, "Printed page": printed, "Part of speech": pos})
         return sources
 
-    def _infer_word(self, source_key: str, source_col: str, target_col: str) -> tuple[str | None, float]:
+    def _infer_word(
+        self, source_key: str, source_col: str, target_col: str
+    ) -> tuple[str | None, float]:
         """Infer a repeated token alignment heuristic from parallel sentence pairs.
 
         Equal-length tokenized pairs use positional co-occurrence. Unequal-length
@@ -100,16 +133,25 @@ class Translator:
         sentence_source_col = "galo_sentence" if source_col == "galo" else "english_sentence"
         sentence_target_col = "english_sentence" if target_col == "english" else "galo_sentence"
         for row in self.sentence_rows:
-            source_tokens = [normalize_word(token) for token in tokenize(row.get(sentence_source_col, ""))
-                            if any(char.isalpha() for char in token)]
-            target_tokens = [token for token in tokenize(row.get(sentence_target_col, ""))
-                             if any(char.isalpha() for char in token)]
+            source_tokens = [
+                normalize_word(token)
+                for token in tokenize(row.get(sentence_source_col, ""))
+                if any(char.isalpha() for char in token)
+            ]
+            target_tokens = [
+                token
+                for token in tokenize(row.get(sentence_target_col, ""))
+                if any(char.isalpha() for char in token)
+            ]
             positions = [index for index, token in enumerate(source_tokens) if token == source_key]
             if not positions or not target_tokens:
                 continue
             rows_seen += 1
-            candidates = ({target_tokens[index] for index in positions if index < len(target_tokens)}
-                          if len(source_tokens) == len(target_tokens) else set(target_tokens))
+            candidates = (
+                {target_tokens[index] for index in positions if index < len(target_tokens)}
+                if len(source_tokens) == len(target_tokens)
+                else set(target_tokens)
+            )
             for candidate in candidates:
                 counts[candidate] = counts.get(candidate, 0) + 1
         if not counts:
@@ -120,34 +162,50 @@ class Translator:
             return None, round(score, 3)
         return candidate, round(score, 3)
 
-    def translate_sentence_exact(self, text: str, source_language: str,
-                                 target_language: str) -> dict[str, Any] | None:
+    def translate_sentence_exact(
+        self, text: str, source_language: str, target_language: str
+    ) -> dict[str, Any] | None:
         """Return an exact normalized sentence-pair match, or None."""
         columns = self._columns(source_language, target_language)
         if columns is None or not text.strip():
             return None
-        source_col, target_col = ("galo_sentence", "english_sentence") if columns == ("galo", "english") else ("english_sentence", "galo_sentence")
+        source_col, target_col = (
+            ("galo_sentence", "english_sentence")
+            if columns == ("galo", "english")
+            else ("english_sentence", "galo_sentence")
+        )
         key = normalize_sentence(text)
         for row in self.sentence_rows:
             if normalize_sentence(row.get(source_col, "")) == key:
-                return _result(row[target_col], "Exact sentence match", 1.0, [],
-                               "Stored sentence pair matched after basic normalization.")
+                return _result(
+                    row[target_col],
+                    "Exact sentence match",
+                    1.0,
+                    [],
+                    "Stored sentence pair matched after basic normalization.",
+                )
         return None
 
-    def predict_translation(self, text: str, source_language: str,
-                            target_language: str) -> dict[str, Any]:
+    def predict_translation(
+        self, text: str, source_language: str, target_language: str
+    ) -> dict[str, Any]:
         """Try exact/similar sentences, then dictionary and corpus-derived words."""
         columns = self._columns(source_language, target_language)
         if columns is None:
-            return _result(text, "Unsupported direction", None, [], "Choose Galo → English or English → Galo.")
+            return _result(
+                text, "Unsupported direction", None, [], "Choose Galo → English or English → Galo."
+            )
         if not text.strip():
             return _result("", "No input", None, [], "Enter text to translate.")
         exact = self.translate_sentence_exact(text, source_language, target_language)
         if exact:
             return exact
 
-        source_col, target_col = (("galo_sentence", "english_sentence") if columns == ("galo", "english")
-                                  else ("english_sentence", "galo_sentence"))
+        source_col, target_col = (
+            ("galo_sentence", "english_sentence")
+            if columns == ("galo", "english")
+            else ("english_sentence", "galo_sentence")
+        )
         normalized = normalize_sentence(text)
         best_row: dict[str, str] | None = None
         best_score = 0.0
@@ -158,8 +216,13 @@ class Translator:
                 if score > best_score:
                     best_score, best_row = score, row
         if best_row is not None and best_score >= self.similarity_threshold:
-            return _result(best_row[target_col], "Similar sentence suggestion", round(best_score, 3), [],
-                           "Suggested from a similar stored sentence; this is not a guaranteed translation.")
+            return _result(
+                best_row[target_col],
+                "Similar sentence suggestion",
+                round(best_score, 3),
+                [],
+                "Suggested from a similar stored sentence; this is not a guaranteed translation.",
+            )
 
         # Sentence matching is available only when a reviewed parallel corpus
         # is explicitly supplied. The app currently uses dictionary lookup.
@@ -180,9 +243,14 @@ class Translator:
                 for end in range(index + 1, min(len(tokens), index + max_source_tokens) + 1):
                     segment = tokens[index:end]
                     # Permit hyphens in lexical forms; never match across sentence punctuation.
-                    if any(not (part.isalnum() or any(ch.isalpha() for ch in part)
-                                or part in {"-", "`", "'", "’"})
-                           for part in segment):
+                    if any(
+                        not (
+                            part.isalnum()
+                            or any(ch.isalpha() for ch in part)
+                            or part in {"-", "`", "'", "’"}
+                        )
+                        for part in segment
+                    ):
                         break
                     phrase = detokenize(segment)
                     match_rows = self.index[source_col].get(_phrase_key(phrase))
@@ -193,11 +261,19 @@ class Translator:
                     outputs = list(dict.fromkeys(str(row[target_col]) for row in best))
                     out.append(" / ".join(outputs))
                     sources.extend(self._sources(best))
-                    translated = {"method": "Dictionary candidate match", "unknown_words": [], "confidence": None}
+                    translated = {
+                        "method": "Dictionary candidate match",
+                        "unknown_words": [],
+                        "confidence": None,
+                    }
                 else:
                     if token in {"-", "`"}:
                         out.append(token)
-                        translated = {"method": "Punctuation", "unknown_words": [], "confidence": None}
+                        translated = {
+                            "method": "Punctuation",
+                            "unknown_words": [],
+                            "confidence": None,
+                        }
                     else:
                         translated = self.translate_word(token, source_language, target_language)
                         out.append(translated["translated_text"])
@@ -212,9 +288,14 @@ class Translator:
                 best_end = index + 1
             index = best_end
         unknown = list(dict.fromkeys(unknown))
-        method = ("Dictionary substitutions with corpus-derived suggestions" if used_inference
-                  else "Dictionary-based word substitution")
-        confidence = round(sum(inferred_scores) / len(inferred_scores), 3) if inferred_scores else None
+        method = (
+            "Dictionary substitutions with corpus-derived suggestions"
+            if used_inference
+            else "Dictionary-based word substitution"
+        )
+        confidence = (
+            round(sum(inferred_scores) / len(inferred_scores), 3) if inferred_scores else None
+        )
         message = "This uses dictionary candidates and preserves source word order. It does not translate grammar, inflection, or sentence structure; review the result with a fluent speaker."
         result = _result(detokenize(out), method, confidence, unknown, message)
         result["sources"] = sources
@@ -236,13 +317,13 @@ def translate_word(text: str, source_language: str, target_language: str) -> dic
     return _default().translate_word(text, source_language, target_language)
 
 
-def translate_sentence_exact(text: str, source_language: str,
-                             target_language: str) -> dict[str, Any] | None:
+def translate_sentence_exact(
+    text: str, source_language: str, target_language: str
+) -> dict[str, Any] | None:
     """Module-level convenience wrapper for exact sentence matching."""
     return _default().translate_sentence_exact(text, source_language, target_language)
 
 
-def predict_translation(text: str, source_language: str,
-                        target_language: str) -> dict[str, Any]:
+def predict_translation(text: str, source_language: str, target_language: str) -> dict[str, Any]:
     """Module-level convenience wrapper for the full fallback strategy."""
     return _default().predict_translation(text, source_language, target_language)

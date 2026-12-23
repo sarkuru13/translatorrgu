@@ -1,5 +1,40 @@
 # English → Galo
 
+See the software engineering report in [Word](docs/Software-Engineering-Report.docx) or [Markdown](docs/translator-guide.md) for architecture, dependencies, language portability, evaluation, installation and handover.
+
+The public translator defaults to Galo. Additional local language profiles appear in a target selector only when installed. The optional research interface remains specific to Galo.
+
+## Application structure
+
+| Responsibility | Files |
+| --- | --- |
+| Streamlit entry point and view | `app.py` and `src/view.py` |
+| Translation, corrections, document progress and exports | `src/controller.py` |
+| Language discovery, engine creation and CSV matching | `src/languages.py` |
+| Galo translation, grammar, statistical drafts and retrieval | `src/english_galo.py`, `src/grammar.py`, `src/patterns.py`, `src/drafts.py`, `src/semantic.py` |
+| SQLite review storage and document I/O | `src/reviews.py` and `src/documents.py` |
+| Optional experiments | `research_app.py`, `src/workbench.py`, `src/learning.py` and `src/train.py` |
+
+Each browser session reuses its translation engine until the selected profile, source file timestamps or review database change. The Galo engine loads its vector index on demand. Back up `data/reviews.sqlite` and any custom language folders before moving to another machine.
+
+## Add another target language
+
+1. Copy `templates/language` to `data/languages/YourLanguage`. Use the actual language name for the folder. Keep Galo in its original location.
+2. Fill both CSV files with authorized UTF-8 data. Use one mapping per row. Both files require `english` and `target` columns. The optional `source` column records provenance. Use consistent `part_of_speech` labels in the dictionary to enable word substitutions.
+3. Refresh the app, select the new language and verify a known sentence. Each profile has its own `reviews.sqlite`. The existing database schema uses the legacy column name `galo` internally for target text.
+
+Additional profiles support exact mappings, verified corrections and unambiguous single-word substitutions in matching sentence frames. They do not inherit Galo suffixes, Galo AI prompts or vector search. More advanced language-specific grammar requires a separate engine. Local datasets and corrections are ignored by Git.
+
+## Development checks
+
+Use `requirements-app.txt` for the public translator, `requirements-research.txt` for the optional research tools, or `requirements.txt` for development including tests and Ruff. From the project root run:
+
+```powershell
+.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\ruff check .
+.\.venv\Scripts\ruff format --check .
+```
+
 ## First run from the private GitHub repository
 
 Install Python 3.12 and Ollama on Windows. Open PowerShell in the cloned folder. The private repository already tracks three dictionary CSVs. Only use them if authorized. Keep the repository private and do not redistribute the extracted material.
@@ -14,11 +49,25 @@ ollama pull gemma3:1b
 & ".\Start Translator.cmd"
 ```
 
-The phrasebook step uses Omniglot for educational purposes. Run it once on a fresh clone. See the [user manual](Handover/Galo-User-Manual.pdf) and [developer manual](Handover/Galo-Developer-Manual.pdf) for details.
+The phrasebook step uses Omniglot for educational purposes. Run it once on a fresh clone.
+
+## Updating an existing installation
+
+Back up any hand-edited `data/staging/examples.csv` first. Run `python -m src.corpus` to regenerate it from local dictionary entries, including consecutive examples and contractions. Run `python prepare_data.py --samples` once to add [Mark W. Post’s sample sentences via Omniglot](https://www.omniglot.com/writing/galo.htm) for educational use. The app reads the saved samples offline. All extracted pairs remain unreviewed.
+
+The matcher expands common contractions and compares short English sentences with stored examples. It can replace one or two dictionary-aligned words, including explicit singular subjects in supported constructions. It keeps the example’s Galo order and ranks alternatives by evidence and adjacent word frequencies. Close ties go to the existing fallback. A ranking weight measures relative support among candidates. Only a fluent speaker can confirm the draft.
+
+The experimental composer in `src/patterns.py` scans each distinct pair. For short past-tense clauses it counts observed subject and object positions, object forms and verbs ending in `kaa`. It can reuse a verb from one clause and an object from another. For negative “know where to” sentences it assumes that a place expression can serve as the object of a negative predicate. That assumption needs speaker review. It requires a matching place expression, repeated negative evidence and at least two past verbs supporting transitive patterns. Word order and form counts are weighted by review status and combined with smoothed Galo bigram probabilities. A single candidate has no competing draft to compare against.
+
+Run `python -m src.evaluate_patterns` to check contraction retrieval and separately test drafts with each reference held out. Exact wording can miss valid alternatives. Neither measure establishes overall translation accuracy.
 
 ## Everyday use
 
-Open Start Translator.cmd. Enter English and click Translate to Galo. The optional upload accepts text PDFs or UTF-8 files. Each output line corresponds to one English segment. Bracketed numbers mark unresolved segments. See the matching words and related sentences underneath. Speaker-confirmed corrections become available on the next translation.
+Open Start Translator.cmd. Enter English and click Translate to Galo. The optional upload accepts text PDFs or UTF-8 files. Each output line corresponds to one English segment. Bracketed numbers mark unresolved segments. Bracketed English words in a draft still need translation.
+
+Open **Suggest a correction** and select the sentence if there are several. Edit the proposed wording, replace any bracketed words, and save it. Check the verification box only after a fluent speaker has confirmed the full sentence. Verified pairs are stored locally in `data/reviews.sqlite` and used on subsequent translations. Unverified suggestions wait for review. This updates retrieval and example statistics without retraining Gemma.
+
+For progressive verbs, the matcher aligns dictionary stems with forms seen in other sentences and can project the recurring `duu` ending onto new stems. Common questions work without a final question mark. When the other methods fail, `src/drafts.py` keeps up to 12 candidate sequences per step, scoring vocabulary choices and neighbouring Galo words. It also tries verb-final order for simple clauses. This fallback can miss grammatical distinctions, especially in complex clauses. When there is too little vocabulary to propose a draft, the correction box remains available.
 
 The main app checks reviewed pairs, common phrases, extracted example sentences and dictionary entries before generation. Other sentences use local Nomic vector search and lexical matches. Short grammar patterns produce tentative drafts. For remaining sentences with vocabulary coverage, local Gemma 3 1B receives retrieved examples and vocabulary. The app rejects unsupported outputs, so some text stays unresolved. It never sends input to a cloud service. The dictionary, templates and model cannot ensure grammatical correctness.
 

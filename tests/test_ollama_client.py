@@ -26,7 +26,9 @@ class FakeResponse:
 
 def test_local_model_translation_uses_local_chat_api_and_labels_output():
     rows = [{"galo": "ne", "english": "I"}]
-    sentences = [{"galo_sentence": "ne an cho", "english_sentence": "I eat rice", "verified": "false"}]
+    sentences = [
+        {"galo_sentence": "ne an cho", "english_sentence": "I eat rice", "verified": "false"}
+    ]
     response = FakeResponse({"message": {"content": "ne mi cho"}})
     with patch("src.ollama_client.urlopen", return_value=response) as mocked:
         result = OllamaClient().suggest_translation(

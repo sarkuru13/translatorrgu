@@ -14,9 +14,24 @@ def engine() -> Translator:
         {"galo": "mi", "english": "see"},
     ]
     sentences = [
-        {"galo_sentence": "ne an cho", "english_sentence": "I eat rice", "source": "test", "verified": "false"},
-        {"galo_sentence": "nang an cho", "english_sentence": "You eat rice", "source": "test", "verified": "false"},
-        {"galo_sentence": "ne mi pi", "english_sentence": "I see bird", "source": "test", "verified": "false"},
+        {
+            "galo_sentence": "ne an cho",
+            "english_sentence": "I eat rice",
+            "source": "test",
+            "verified": "false",
+        },
+        {
+            "galo_sentence": "nang an cho",
+            "english_sentence": "You eat rice",
+            "source": "test",
+            "verified": "false",
+        },
+        {
+            "galo_sentence": "ne mi pi",
+            "english_sentence": "I see bird",
+            "source": "test",
+            "verified": "false",
+        },
     ]
     return Translator(words, sentences, similarity_threshold=0.75)
 
@@ -31,8 +46,18 @@ def test_known_words_both_directions():
 
 def test_word_can_be_suggested_from_repeated_sentence_pairs():
     pairs = [
-        {"galo_sentence": "ne alpha", "english_sentence": "I one", "source": "test", "verified": "false"},
-        {"galo_sentence": "ne beta", "english_sentence": "I two", "source": "test", "verified": "false"},
+        {
+            "galo_sentence": "ne alpha",
+            "english_sentence": "I one",
+            "source": "test",
+            "verified": "false",
+        },
+        {
+            "galo_sentence": "ne beta",
+            "english_sentence": "I two",
+            "source": "test",
+            "verified": "false",
+        },
     ]
     t = Translator([], pairs, similarity_threshold=1.0)
     word = t.translate_word("ne", "galo", "english")

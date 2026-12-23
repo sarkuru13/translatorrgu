@@ -16,11 +16,10 @@ from typing import Any
 
 import pdfplumber
 
-
 TITLE = "Galo-English Dictionary with English-Galo Index"
 COPYRIGHT = "© 2009 Galo Language Development Committee; published by Galo Welfare Society"
 DEFAULT_START_PAGE = 24  # PDF page; printed page 1
-DEFAULT_END_PAGE = 349   # PDF page; printed page 326
+DEFAULT_END_PAGE = 349  # PDF page; printed page 326
 COLUMN_SPLIT_X = 300
 
 
@@ -90,8 +89,9 @@ def extract_entries(pdf_path: Path, start_page: int, end_page: int) -> list[dict
     return entries
 
 
-def extract_english_index_lines(pdf_path: Path, start_page: int = 350,
-                                end_page: int = 467) -> list[dict[str, Any]]:
+def extract_english_index_lines(
+    pdf_path: Path, start_page: int = 350, end_page: int = 467
+) -> list[dict[str, Any]]:
     """Extract reviewable English→Galo candidates from index typography."""
     rows: list[dict[str, Any]] = []
     with pdfplumber.open(pdf_path) as pdf:
@@ -117,38 +117,55 @@ def extract_english_index_lines(pdf_path: Path, start_page: int = 350,
                 current_english = ""
                 current_complete = True
                 for line_number, line in enumerate(lines, start=1):
-                    raw_line = " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"])).strip()
+                    raw_line = " ".join(
+                        w["text"] for w in sorted(line, key=lambda w: w["x0"])
+                    ).strip()
                     if not raw_line:
                         continue
-                    regular = [w["text"] for w in sorted(line, key=lambda w: w["x0"])
-                               if "Bold" not in str(w.get("fontname", ""))
-                               and "Italic" not in str(w.get("fontname", ""))]
-                    pos = [w["text"] for w in sorted(line, key=lambda w: w["x0"])
-                           if "Italic" in str(w.get("fontname", ""))]
-                    galo = [w["text"] for w in sorted(line, key=lambda w: w["x0"])
-                            if "Bold" in str(w.get("fontname", ""))
-                            and "Italic" not in str(w.get("fontname", ""))
-                            and float(w.get("size", 0)) < 13]
+                    regular = [
+                        w["text"]
+                        for w in sorted(line, key=lambda w: w["x0"])
+                        if "Bold" not in str(w.get("fontname", ""))
+                        and "Italic" not in str(w.get("fontname", ""))
+                    ]
+                    pos = [
+                        w["text"]
+                        for w in sorted(line, key=lambda w: w["x0"])
+                        if "Italic" in str(w.get("fontname", ""))
+                    ]
+                    galo = [
+                        w["text"]
+                        for w in sorted(line, key=lambda w: w["x0"])
+                        if "Bold" in str(w.get("fontname", ""))
+                        and "Italic" not in str(w.get("fontname", ""))
+                        and float(w.get("size", 0)) < 13
+                    ]
                     if regular:
                         phrase = " ".join(regular).strip()
-                        current_english = phrase if current_complete or not current_english else f"{current_english} {phrase}"
+                        current_english = (
+                            phrase
+                            if current_complete or not current_english
+                            else f"{current_english} {phrase}"
+                        )
                         current_complete = False
                     english_candidate = current_english
                     pos_candidate = " ".join(pos).strip()
                     galo_candidate = " ".join(galo).strip()
                     if pos_candidate and galo_candidate:
                         current_complete = True
-                    rows.append({
-                        "english_index_line": raw_line,
-                        "english_candidate": english_candidate,
-                        "galo_candidate": galo_candidate,
-                        "part_of_speech_candidate": pos_candidate,
-                        "source_pdf_page": page_number,
-                        "source_printed_page": page_number - 23,
-                        "column": column_name,
-                        "line_number_in_column": line_number,
-                        "review_status": "needs_human_review",
-                    })
+                    rows.append(
+                        {
+                            "english_index_line": raw_line,
+                            "english_candidate": english_candidate,
+                            "galo_candidate": galo_candidate,
+                            "part_of_speech_candidate": pos_candidate,
+                            "source_pdf_page": page_number,
+                            "source_printed_page": page_number - 23,
+                            "column": column_name,
+                            "line_number_in_column": line_number,
+                            "review_status": "needs_human_review",
+                        }
+                    )
     return rows
 
 
@@ -164,21 +181,47 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path, help="Path to the source dictionary PDF")
     parser.add_argument("--output", type=Path, required=True, help="Output Galo-English review CSV")
-    parser.add_argument("--index-output", type=Path, help="Optional output CSV for the English-Galo index")
-    parser.add_argument("--start-page", type=int, default=DEFAULT_START_PAGE, help="First physical PDF page (default: 24)")
-    parser.add_argument("--end-page", type=int, default=DEFAULT_END_PAGE, help="Last physical PDF page (default: 349)")
+    parser.add_argument(
+        "--index-output", type=Path, help="Optional output CSV for the English-Galo index"
+    )
+    parser.add_argument(
+        "--start-page",
+        type=int,
+        default=DEFAULT_START_PAGE,
+        help="First physical PDF page (default: 24)",
+    )
+    parser.add_argument(
+        "--end-page",
+        type=int,
+        default=DEFAULT_END_PAGE,
+        help="Last physical PDF page (default: 349)",
+    )
     args = parser.parse_args()
 
     entries = extract_entries(args.pdf, args.start_page, args.end_page)
-    write_csv(args.output, entries, ["galo_headword", "entry_text", "source_pdf_page",
-                                     "source_printed_page", "review_status"])
+    write_csv(
+        args.output,
+        entries,
+        ["galo_headword", "entry_text", "source_pdf_page", "source_printed_page", "review_status"],
+    )
     print(f"Extracted {len(entries)} candidate Galo-English entries to {args.output}")
     if args.index_output:
         index_rows = extract_english_index_lines(args.pdf)
-        write_csv(args.index_output, index_rows, ["english_index_line", "english_candidate",
-                                                  "galo_candidate", "part_of_speech_candidate", "source_pdf_page",
-                                                  "source_printed_page", "column",
-                                                  "line_number_in_column", "review_status"])
+        write_csv(
+            args.index_output,
+            index_rows,
+            [
+                "english_index_line",
+                "english_candidate",
+                "galo_candidate",
+                "part_of_speech_candidate",
+                "source_pdf_page",
+                "source_printed_page",
+                "column",
+                "line_number_in_column",
+                "review_status",
+            ],
+        )
         print(f"Extracted {len(index_rows)} English-Galo index lines to {args.index_output}")
         candidate_rows = [
             {
@@ -190,12 +233,23 @@ def main() -> None:
                 "source_line": row["english_index_line"],
                 "review_status": "needs_human_review",
             }
-            for row in index_rows if row["english_candidate"] and row["galo_candidate"]
+            for row in index_rows
+            if row["english_candidate"] and row["galo_candidate"]
         ]
         candidate_path = args.index_output.parent / "dictionary_candidates.csv"
-        write_csv(candidate_path, candidate_rows, ["galo", "english", "part_of_speech",
-                                                   "source_pdf_page", "source_printed_page",
-                                                   "source_line", "review_status"])
+        write_csv(
+            candidate_path,
+            candidate_rows,
+            [
+                "galo",
+                "english",
+                "part_of_speech",
+                "source_pdf_page",
+                "source_printed_page",
+                "source_line",
+                "review_status",
+            ],
+        )
         print(f"Prepared {len(candidate_rows)} word-translation candidates at {candidate_path}")
 
 

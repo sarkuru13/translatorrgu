@@ -23,15 +23,19 @@ def load_word_dictionary(path: str | Path | None = None) -> list[dict[str, Any]]
                 galo = (item.get("galo") or "").strip()
                 english = (item.get("english") or "").strip()
                 if galo and english:
-                    rows.append({
-                        "galo": galo,
-                        "english": english,
-                        "part_of_speech": (item.get("part_of_speech") or "").strip(),
-                        "source_pdf_page": (item.get("source_pdf_page") or "").strip(),
-                        "source_printed_page": (item.get("source_printed_page") or "").strip(),
-                        "review_status": (item.get("review_status") or "needs_human_review").strip(),
-                        "row": index,
-                    })
+                    rows.append(
+                        {
+                            "galo": galo,
+                            "english": english,
+                            "part_of_speech": (item.get("part_of_speech") or "").strip(),
+                            "source_pdf_page": (item.get("source_pdf_page") or "").strip(),
+                            "source_printed_page": (item.get("source_printed_page") or "").strip(),
+                            "review_status": (
+                                item.get("review_status") or "needs_human_review"
+                            ).strip(),
+                            "row": index,
+                        }
+                    )
             return rows
     except FileNotFoundError as exc:
         raise ValueError(
@@ -50,10 +54,15 @@ def load_sentence_dictionary(path: str | Path | None = None) -> list[dict[str, s
             reader = csv.DictReader(file)
             required = {"galo_sentence", "english_sentence", "source", "verified"}
             if not reader.fieldnames or not required.issubset(reader.fieldnames):
-                raise ValueError("Sentence CSV must have columns: galo_sentence, english_sentence, source, verified.")
+                raise ValueError(
+                    "Sentence CSV must have columns: galo_sentence, english_sentence, source, verified."
+                )
             rows = []
             for item in reader:
-                if item.get("galo_sentence", "").strip() and item.get("english_sentence", "").strip():
+                if (
+                    item.get("galo_sentence", "").strip()
+                    and item.get("english_sentence", "").strip()
+                ):
                     rows.append({key: (item.get(key) or "").strip() for key in required})
             return rows
     except FileNotFoundError as exc:
@@ -68,7 +77,13 @@ def load_source_entries(path: str | Path | None = None) -> list[dict[str, str]]:
     try:
         with file_path.open(encoding="utf-8-sig", newline="") as file:
             reader = csv.DictReader(file)
-            required = {"galo_headword", "entry_text", "source_pdf_page", "source_printed_page", "review_status"}
+            required = {
+                "galo_headword",
+                "entry_text",
+                "source_pdf_page",
+                "source_printed_page",
+                "review_status",
+            }
             if not reader.fieldnames or not required.issubset(reader.fieldnames):
                 raise ValueError("Source entries CSV is missing required review columns.")
             return [{key: (row.get(key) or "").strip() for key in required} for row in reader]

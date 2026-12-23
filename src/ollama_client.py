@@ -17,15 +17,23 @@ class OllamaError(RuntimeError):
 class OllamaClient:
     """Call local Ollama or Ollama Cloud without an extra Python dependency."""
 
-    def __init__(self, base_url: str = "http://127.0.0.1:11434", timeout: int = 180,
-                 api_key: str | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str = "http://127.0.0.1:11434",
+        timeout: int = 180,
+        api_key: str | None = None,
+    ) -> None:
         parsed = urlparse(base_url)
         local = parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
         cloud = base_url.rstrip("/") == "https://ollama.com"
         if not local and not cloud:
-            raise ValueError("Use the local Ollama address or the official https://ollama.com cloud API.")
+            raise ValueError(
+                "Use the local Ollama address or the official https://ollama.com cloud API."
+            )
         if cloud and not api_key:
-            raise OllamaError("Ollama Cloud needs an API key. Create one in your Ollama account and enter it in the app.")
+            raise OllamaError(
+                "Ollama Cloud needs an API key. Create one in your Ollama account and enter it in the app."
+            )
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.api_key = api_key
@@ -58,13 +66,16 @@ class OllamaClient:
             if not term_terms:
                 continue
             exact_phrase = any(
-                query_sequence[start:start + len(term_sequence)] == term_sequence
+                query_sequence[start : start + len(term_sequence)] == term_sequence
                 for start in range(max(1, len(query_sequence) - len(term_sequence) + 1))
             )
             overlap = len(term_terms & query_terms)
             if exact_phrase or overlap:
                 ranked_rows.append((int(exact_phrase), overlap, row))
-        ranked_rows.sort(key=lambda item: (item[0], item[1], len(str(item[2].get(source_column, "")))), reverse=True)
+        ranked_rows.sort(
+            key=lambda item: (item[0], item[1], len(str(item[2].get(source_column, "")))),
+            reverse=True,
+        )
         relevant_rows = [item[2] for item in ranked_rows[:30]]
         prompt_context = [
             {
@@ -95,21 +106,25 @@ class OllamaClient:
             f"Words not matched by local dictionary lookup: {', '.join(unknown_words or []) or '(none)'}\n"
             f"Relevant extracted dictionary candidates (JSON; unverified): {json.dumps(prompt_context, ensure_ascii=False)}"
         )
-        payload = json.dumps({
-            "model": model.strip(),
-            "messages": [
-                {"role": "system", "content": system_message},
-                {"role": "user", "content": user_message},
-            ],
-            "stream": False,
-            "options": {"temperature": 0.2, "num_predict": 160},
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "model": model.strip(),
+                "messages": [
+                    {"role": "system", "content": system_message},
+                    {"role": "user", "content": user_message},
+                ],
+                "stream": False,
+                "options": {"temperature": 0.2, "num_predict": 160},
+            }
+        ).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         request = Request(
-            f"{self.base_url}/api/chat", data=payload,
-            headers=headers, method="POST",
+            f"{self.base_url}/api/chat",
+            data=payload,
+            headers=headers,
+            method="POST",
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:
@@ -118,28 +133,45 @@ class OllamaClient:
             detail = exc.read().decode("utf-8", errors="replace").strip()
             if exc.code == 404:
                 if self.is_cloud:
-                    raise OllamaError(f"Ollama Cloud did not recognize model '{model}'. Choose a model tag listed in Ollama's cloud model catalog.") from exc
-                raise OllamaError(f"Ollama could not find model '{model}'. Install it with: ollama pull {model}") from exc
+                    raise OllamaError(
+                        f"Ollama Cloud did not recognize model '{model}'. Choose a model tag listed in Ollama's cloud model catalog."
+                    ) from exc
+                raise OllamaError(
+                    f"Ollama could not find model '{model}'. Install it with: ollama pull {model}"
+                ) from exc
             if self.is_cloud and exc.code in {401, 403}:
-                raise OllamaError("Ollama Cloud rejected the API key. Check that the key is valid and enabled for API access.") from exc
+                raise OllamaError(
+                    "Ollama Cloud rejected the API key. Check that the key is valid and enabled for API access."
+                ) from exc
             if self.is_cloud and exc.code == 429:
-                raise OllamaError("Ollama Cloud usage limit reached. Check your account's plan and usage limits.") from exc
+                raise OllamaError(
+                    "Ollama Cloud usage limit reached. Check your account's plan and usage limits."
+                ) from exc
             raise OllamaError(f"Ollama returned HTTP {exc.code}: {detail or exc.reason}") from exc
         except (URLError, TimeoutError, OSError) as exc:
-            message = ("Could not reach Ollama Cloud. Check your internet connection and try again."
-                       if self.is_cloud else
-                       "Could not reach Ollama at http://127.0.0.1:11434. Start the Ollama app/service and try again.")
+            message = (
+                "Could not reach Ollama Cloud. Check your internet connection and try again."
+                if self.is_cloud
+                else "Could not reach Ollama at http://127.0.0.1:11434. Start the Ollama app/service and try again."
+            )
             raise OllamaError(message) from exc
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise OllamaError("Ollama returned an unreadable response.") from exc
 
         message = body.get("message") if isinstance(body, dict) else None
-        generated = message["content"].strip() if isinstance(message, dict) and isinstance(message.get("content"), str) else ""
+        generated = (
+            message["content"].strip()
+            if isinstance(message, dict) and isinstance(message.get("content"), str)
+            else ""
+        )
         if not generated:
-            raise OllamaError("Ollama returned an empty translation. Try again or select another model.")
+            raise OllamaError(
+                "Ollama returned an empty translation. Try again or select another model."
+            )
         return {
             "translated_text": generated,
-            "method": f"Ollama Cloud AI-generated suggestion ({model.strip()})" if self.is_cloud
+            "method": f"Ollama Cloud AI-generated suggestion ({model.strip()})"
+            if self.is_cloud
             else f"Ollama local AI-generated suggestion ({model.strip()})",
             "confidence": None,
             "unknown_words": list(unknown_words or []),
@@ -149,9 +181,12 @@ class OllamaClient:
                 "speaker-verified or guaranteed Galo translation."
             ),
             "sources": [
-                {"PDF page": str(row.get("source_pdf_page", "")),
-                 "Printed page": str(row.get("source_printed_page", "")),
-                 "Part of speech": str(row.get("part_of_speech", ""))}
-                for row in relevant_rows if row.get("source_pdf_page")
+                {
+                    "PDF page": str(row.get("source_pdf_page", "")),
+                    "Printed page": str(row.get("source_printed_page", "")),
+                    "Part of speech": str(row.get("part_of_speech", "")),
+                }
+                for row in relevant_rows
+                if row.get("source_pdf_page")
             ],
         }

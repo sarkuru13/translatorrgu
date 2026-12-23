@@ -1,0 +1,4 @@
+-r requirements-app.txt
+pandas>=2.0
+torch>=2.6
+msvc-runtime; sys_platform == 'win32'

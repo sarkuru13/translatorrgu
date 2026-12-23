@@ -36,7 +36,7 @@ def tokenize(text: str) -> list[str]:
 def detokenize(tokens: list[str]) -> str:
     """Join tokens with ordinary spacing and attach common punctuation."""
     result = ""
-    no_space_before = set(".,!?;:%)]}…'’-" )
+    no_space_before = set(".,!?;:%)]}…'’-")
     no_space_after = set("([{'‘-`")
     for token in tokens:
         if not result:
@@ -46,3 +46,11 @@ def detokenize(tokens: list[str]) -> str:
         else:
             result += " " + token
     return result
+
+
+def terms(s):
+    return {t for t in tokenize(normalize_word(s)) if any(c.isalpha() for c in t)}
+
+
+def split(text):
+    return [s.strip() for s in re.split(r"(?<=[.!?।])\s+|\n+", text) if s.strip()]
